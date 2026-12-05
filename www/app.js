@@ -122,7 +122,8 @@ function setHomeTab(t) {
   $('#viewPatients').style.display = t === 'patients' ? '' : 'none'; $('#viewReviews').style.display = t === 'reviews' ? '' : 'none';
   if (t === 'reviews') renderReviews(); else renderHome();
 }
-function setRevFilter(f) { _revFilter = f; $$('#revChips button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); renderReviews(); }
+function setRevFilter(f) { _revFilter = f; $('#revRange').style.display = f === 'range' ? '' : 'none';
+  if (f === 'range') { if (!$('#revFrom').value) $('#revFrom').value = todayISO(); if (!$('#revTo').value) { const d = new Date(); d.setDate(d.getDate() + 14); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); $('#revTo').value = d.toISOString().slice(0, 10); } } $$('#revChips button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); renderReviews(); }
 const dayDiff = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 86400000);
 async function renderReviews() {
   await loadIndex();
@@ -136,14 +137,14 @@ async function renderReviews() {
     rows.push({ uhid: p.uhid, name: pt.name || p.name || '', review: last.nextCycle, cycle: last.cycle || '', regimen: last.regimen || '', consultant: last.consultant || '', d: dayDiff(last.nextCycle) });
   }
   const f = _revFilter;
-  let list = rows.filter(r => f === 'today' ? r.d === 0 : f === '7' ? r.d >= 0 && r.d <= 7 : f === '30' ? r.d >= 0 && r.d <= 30 : f === 'over' ? r.d < 0 : r.d >= 0);
-  list.sort((x, y) => f === 'over' ? y.d - x.d : x.d - y.d);
+  let list = rows.filter(r => f === 'today' ? r.d === 0 : f === '7' ? r.d >= 0 && r.d <= 7 : f === '30' ? r.d >= 0 && r.d <= 30 : f === 'over' ? r.d < 0 : f === 'range' ? ((!$('#revFrom').value || r.review >= $('#revFrom').value) && (!$('#revTo').value || r.review <= $('#revTo').value)) : r.d >= 0);
+  list.sort((x, y) => f === 'over' ? y.d - x.d : x.d - y.d || (x.name || '').localeCompare(y.name || ''));
   const box = $('#revList');
   if (!list.length) { box.innerHTML = `<div class="empty">No patients with a review date in this range.<br><span class="note">Based on the &ldquo;Next review date&rdquo; of each patient's latest visit saved on this phone.</span></div>`; return; }
   const when = d => d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d > 0 ? `in ${d} days` : `${-d} day${d === -1 ? '' : 's'} overdue`;
   let lastKey = '', html = '';
   list.forEach(r => {
-    const key = r.review; if (key !== lastKey) { html += `<div class="dayhead ${r.d < 0 ? 'late' : ''}"><b>${esc(fmtDate(r.review))}</b><span>${when(r.d)}</span></div>`; lastKey = key; }
+    const key = r.review; if (key !== lastKey) { const n = list.filter(x => x.review === key).length; html += `<div class="dayhead ${r.d < 0 ? 'late' : ''}"><b>${esc(fmtDate(r.review))}</b><span>${when(r.d)} · ${n} patient${n === 1 ? '' : 's'}</span></div>`; lastKey = key; }
     html += `<button class="pitem" data-u="${esc(r.uhid)}"><span class="avatar">${esc((r.name || r.uhid || '?').trim().charAt(0).toUpperCase())}</span>
       <span><div class="nm">${esc(r.name || '(no name)')}</div><div class="sub">UHID ${esc(r.uhid)}${r.cycle ? ' · last ' + esc(r.cycle) : ''}${r.regimen ? ' · ' + esc(r.regimen) : ''}</div></span><span class="chev">&rsaquo;</span></button>`;
   });

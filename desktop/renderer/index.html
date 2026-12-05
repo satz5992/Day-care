@@ -254,25 +254,6 @@
     </div>
   </div>
 
-  <!-- UPCOMING REVIEWS -->
-  <div class="card" id="reviewCard">
-    <h2>Upcoming Reviews <span class="hint">patients due back, from the "Next review date" of their latest visit</span></h2>
-    <div class="lookup">
-      <div class="field">
-        <label>Show</label>
-        <select id="revFilter" onchange="loadReviews()">
-          <option value="today">Today</option>
-          <option value="7" selected>Next 7 days</option>
-          <option value="30">Next 30 days</option>
-          <option value="all">All upcoming</option>
-          <option value="over">Overdue</option>
-        </select>
-      </div>
-      <button class="btn btn-ghost" onclick="loadReviews()">Refresh list</button>
-    </div>
-    <div id="revItems" style="margin-top:10px;"></div>
-  </div>
-
   <!-- CLOUD SYNC SETTINGS -->
   <div class="card" id="cloudCard">
     <h2>Cloud Sync <span class="hint">shared Google Sheet — set up once per computer</span></h2>
@@ -432,6 +413,30 @@
     <button class="btn btn-secondary" onclick="handleDownloadWord()">Download as Word (.doc)</button>
     <button class="btn btn-secondary" onclick="handlePrint()">Print summary</button>
     <button class="btn btn-primary" onclick="saveRecord()">Save this cycle's record</button>
+  </div>
+
+  <!-- UPCOMING REVIEWS (below the summary; opens only on click) -->
+  <div class="card" id="reviewCard" style="margin-top:22px;">
+    <button class="btn btn-secondary" id="revToggle" onclick="toggleReviews()" style="width:100%; text-align:left;">&#9656; Show upcoming review patients (date-wise)</button>
+    <div id="revPanel" style="display:none; margin-top:12px;">
+      <div class="lookup">
+        <div class="field">
+          <label>Show</label>
+          <select id="revFilter" onchange="revFilterChanged()">
+            <option value="today">Today</option>
+            <option value="7" selected>Next 7 days</option>
+            <option value="30">Next 30 days</option>
+            <option value="all">All upcoming</option>
+            <option value="over">Overdue</option>
+            <option value="range">Pick dates&hellip;</option>
+          </select>
+        </div>
+        <div class="field" id="revFromWrap" style="display:none;"><label>From</label><input type="date" id="revFrom" onchange="loadReviews()"></div>
+        <div class="field" id="revToWrap" style="display:none;"><label>To</label><input type="date" id="revTo" onchange="loadReviews()"></div>
+        <button class="btn btn-ghost" onclick="loadReviews()">Refresh</button>
+      </div>
+      <div id="revItems" style="margin-top:10px;"></div>
+    </div>
   </div>
 
 </div>
@@ -811,6 +816,19 @@ async function getIndex(){
 function _isoToday(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
 function _dayDiff(iso){ return Math.round((new Date(iso+'T00:00:00') - new Date(_isoToday()+'T00:00:00'))/86400000); }
 function _fmtD(iso){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||''); return m?`${m[3]}-${m[2]}-${m[1]}`:(iso||''); }
+function toggleReviews(){
+  const p=document.getElementById('revPanel'); const open = p.style.display==='none';
+  p.style.display = open ? '' : 'none';
+  document.getElementById('revToggle').innerHTML = (open ? '&#9662; Hide' : '&#9656; Show') + ' upcoming review patients (date-wise)';
+  if(open) loadReviews();
+}
+function revFilterChanged(){
+  const r = document.getElementById('revFilter').value==='range';
+  document.getElementById('revFromWrap').style.display = r ? '' : 'none';
+  document.getElementById('revToWrap').style.display = r ? '' : 'none';
+  if(r){ const f=document.getElementById('revFrom'), t=document.getElementById('revTo'); if(!f.value) f.value=_isoToday(); if(!t.value){ const d=new Date(); d.setDate(d.getDate()+14); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); t.value=d.toISOString().slice(0,10); } }
+  loadReviews();
+}
 async function loadReviews(){
   const box = document.getElementById('revItems');
   box.innerHTML = '<div style="color:#5b6b6d;font-size:.85rem">Loading…</div>';
@@ -820,16 +838,19 @@ async function loadReviews(){
     const recs = (pt && pt.records) || []; if(!recs.length) continue;
     const last = recs.slice().sort((a,b)=>((a.date||'')+(a.savedAt||'')).localeCompare((b.date||'')+(b.savedAt||''))).pop();
     if(!last.nextCycle) continue;
-    rows.push({uhid:p.uhid, name:(pt&&pt.name)||p.name||'', review:last.nextCycle, cycle:last.cycle||'', regimen:last.regimen||'', d:_dayDiff(last.nextCycle)});
+    rows.push({uhid:p.uhid, name:(pt&&pt.name)||p.name||'', review:last.nextCycle, cycle:last.cycle||'', regimen:last.regimen||'', consultant:last.consultant||'', d:_dayDiff(last.nextCycle)});
   }
   const f = document.getElementById('revFilter').value;
-  const list = rows.filter(r => f==='today'? r.d===0 : f==='7'? (r.d>=0&&r.d<=7) : f==='30'? (r.d>=0&&r.d<=30) : f==='over'? r.d<0 : r.d>=0)
-                   .sort((a,b)=> f==='over' ? b.d-a.d : a.d-b.d);
+  const from = document.getElementById('revFrom').value, to = document.getElementById('revTo').value;
+  const list = rows.filter(r => f==='today'? r.d===0 : f==='7'? (r.d>=0&&r.d<=7) : f==='30'? (r.d>=0&&r.d<=30) : f==='over'? r.d<0 : f==='range'? ((!from||r.review>=from)&&(!to||r.review<=to)) : r.d>=0)
+                   .sort((a,b)=> f==='over' ? b.review.localeCompare(a.review) : a.review.localeCompare(b.review) || (a.name||'').localeCompare(b.name||''));
   if(!list.length){ box.innerHTML = '<div style="color:#5b6b6d;font-size:.85rem">No patients with a review date in this range.</div>'; return; }
   const when = d => d===0?'Today': d===1?'Tomorrow': d>0?`in ${d} days`:`${-d} day${d===-1?'':'s'} overdue`;
-  box.innerHTML = `<div style="font-size:.78rem;color:#5b6b6d;margin-bottom:4px">${list.length} patient${list.length===1?'':'s'}</div>` +
-    list.map(r => `<div class="history-item"><span><b>${_fmtD(r.review)}</b> &nbsp;<span style="color:${r.d<0?'#b3261e':'#5b6b6d'}">${when(r.d)}</span><br>${escapeHtmlRev(r.name||'(no name)')} &middot; UHID ${escapeHtmlRev(r.uhid)}${r.cycle?' &middot; last '+escapeHtmlRev(r.cycle):''}${r.regimen?' &middot; '+escapeHtmlRev(r.regimen):''}</span>
-      <button class="btn btn-ghost" onclick="openFromReview('${escapeHtmlRev(r.uhid).replace(/'/g,"\\'")}')">Open patient</button></div>`).join('');
+  const days = []; list.forEach(r=>{ let g=days[days.length-1]; if(!g||g.review!==r.review){ g={review:r.review,d:r.d,items:[]}; days.push(g);} g.items.push(r); });
+  box.innerHTML = `<div style="font-size:.78rem;color:#5b6b6d;margin-bottom:6px">${list.length} patient${list.length===1?'':'s'} across ${days.length} date${days.length===1?'':'s'}</div>` +
+    days.map(g => `<div style="margin-top:10px;font-weight:700;color:${g.d<0?'#b3261e':'#093f45'}">${_fmtD(g.review)} <span style="font-weight:400;color:${g.d<0?'#b3261e':'#5b6b6d'};font-size:.82rem">&middot; ${when(g.d)} &middot; ${g.items.length} patient${g.items.length===1?'':'s'}</span></div>` +
+      g.items.map(r => `<div class="history-item"><span>${escapeHtmlRev(r.name||'(no name)')} &middot; UHID ${escapeHtmlRev(r.uhid)}${r.cycle?' &middot; last '+escapeHtmlRev(r.cycle):''}${r.regimen?' &middot; '+escapeHtmlRev(r.regimen):''}${r.consultant?' &middot; '+escapeHtmlRev(r.consultant):''}</span>
+        <button class="btn btn-ghost" onclick="openFromReview('${escapeHtmlRev(r.uhid).replace(/'/g,"\\'")}')">Open patient</button></div>`).join('')).join('');
 }
 function escapeHtmlRev(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 async function openFromReview(uhid){
@@ -838,7 +859,6 @@ async function openFromReview(uhid){
   document.getElementById('lookupCard').scrollIntoView({behavior:'smooth'});
 }
 
-setTimeout(()=>{ try{ loadReviews(); }catch(e){} }, 900);
 let _isSaving = false;
 
 async function saveRecord(){

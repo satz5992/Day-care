@@ -164,6 +164,11 @@
         <button data-f="30" onclick="setRevFilter('30')">Next 30 days</button>
         <button data-f="all" onclick="setRevFilter('all')">All upcoming</button>
         <button data-f="over" onclick="setRevFilter('over')">Overdue</button>
+        <button data-f="range" onclick="setRevFilter('range')">Pick dates</button>
+      </div>
+      <div class="row2" id="revRange" style="display:none; margin-bottom:10px;">
+        <div><label class="lbl">From</label><input type="date" id="revFrom" onchange="renderReviews()"></div>
+        <div><label class="lbl">To</label><input type="date" id="revTo" onchange="renderReviews()"></div>
       </div>
       <div id="revList" class="plist"></div>
     </div>
