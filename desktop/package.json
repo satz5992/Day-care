@@ -1,0 +1,54 @@
+{
+  "name": "daycare-chemo-summary",
+  "version": "1.1.0",
+  "description": "Chemotherapy Day Care Summary \u2014 offline desktop app",
+  "main": "main.js",
+  "author": "Dr. Satz",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9",
+    "googleapis": "^140.0.1"
+  },
+  "build": {
+    "appId": "com.stjohns.oncology.daycaresummary",
+    "productName": "Day Care Chemo Summary",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "YOUR_GITHUB_USERNAME",
+      "repo": "daycare-chemo-summary"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.medical"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}

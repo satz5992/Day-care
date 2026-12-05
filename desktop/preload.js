@@ -1,0 +1,26 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  getDataDir: () => ipcRenderer.invoke('get-data-dir'),
+  getIndex: () => ipcRenderer.invoke('get-index'),
+  getPatient: (uhid) => ipcRenderer.invoke('get-patient', uhid),
+  savePatient: (uhid, patientObj) => ipcRenderer.invoke('save-patient', uhid, patientObj),
+  exportBackup: () => ipcRenderer.invoke('export-backup'),
+  importBackup: () => ipcRenderer.invoke('import-backup'),
+  saveWordDoc: (html, defaultName) => ipcRenderer.invoke('save-word-doc', html, defaultName),
+  exportCsv: () => ipcRenderer.invoke('export-csv'),
+  getCloudConfig: () => ipcRenderer.invoke('get-cloud-config'),
+  getAppConfig: () => ipcRenderer.invoke('get-app-config'),
+  saveAppConfig: (cfg) => ipcRenderer.invoke('save-app-config', cfg),
+  chooseLogoFile: () => ipcRenderer.invoke('choose-logo-file'),
+  chooseKeyFile: () => ipcRenderer.invoke('choose-key-file'),
+  saveCloudConfig: (cfg) => ipcRenderer.invoke('save-cloud-config', cfg),
+  testCloudConnection: () => ipcRenderer.invoke('test-cloud-connection'),
+  pullFromCloud: (uhid) => ipcRenderer.invoke('pull-from-cloud', uhid),
+  deletePatient: (uhid) => ipcRenderer.invoke('delete-patient', uhid),
+  deleteCycle: (uhid, date, cycle) => ipcRenderer.invoke('delete-cycle', uhid, date, cycle),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+  installUpdateNow: () => ipcRenderer.invoke('install-update-now'),
+  getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  onUpdateStatus: (callback) => ipcRenderer.on('update-status', (event, data) => callback(data)),
+});
