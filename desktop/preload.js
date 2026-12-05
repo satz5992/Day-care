@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   saveCloudConfig: (cfg) => ipcRenderer.invoke('save-cloud-config', cfg),
   testCloudConnection: () => ipcRenderer.invoke('test-cloud-connection'),
   pullFromCloud: (uhid) => ipcRenderer.invoke('pull-from-cloud', uhid),
+  getReviewsFromCloud: () => ipcRenderer.invoke('get-reviews-from-cloud'),
   deletePatient: (uhid) => ipcRenderer.invoke('delete-patient', uhid),
   deleteCycle: (uhid, date, cycle) => ipcRenderer.invoke('delete-cycle', uhid, date, cycle),
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),

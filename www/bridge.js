@@ -340,6 +340,21 @@ const MobileAPI = {
     }
   },
 
+  async getReviewsFromCloud(){
+    try{
+      const cfg = await this._loadCloudCfg();
+      if(!cfg) return { ok:false, notConfigured:true, error:'Cloud sync not configured on this device.' };
+      const rows = (await withSheetLock(async () => { await ensureSheetHeaderMobile(cfg); return (await sheetsGetValues(cfg, `${SHEET_TAB}!A2:W`)).values || []; }));
+      const latest = {};
+      rows.forEach(r => {
+        const u = r[0]; if(!u) return;
+        const k = (r[5]||'') + '|' + (r[21]||'');
+        if(!latest[u] || k >= latest[u].k) latest[u] = { k, row:r };
+      });
+      const out = Object.keys(latest).map(u => { const r = latest[u].row; return { uhid:u, name:r[1]||'', consultant:r[4]||'', regimen:r[6]||'', cycle:r[7]||'', review:r[20]||'' }; }).filter(x => x.review);
+      return { ok:true, rows: out };
+    }catch(err){ return { ok:false, error:String(err.message||err) }; }
+  },
   async pullFromCloud(uhid){
     try{
       const cfg = await this._loadCloudCfg();

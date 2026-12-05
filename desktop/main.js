@@ -415,6 +415,23 @@ ipcMain.handle('test-cloud-connection', async () => {
   }
 });
 
+ipcMain.handle('get-reviews-from-cloud', async () => {
+  try{
+    const cfg = loadCloudConfig();
+    if(!cfg || !cfg.spreadsheetId || !cfg.keyFilePath) return { ok:false, notConfigured:true, error:'Cloud sync not configured' };
+    const rows = await withSheetLock(async () => {
+      const sheets = await getSheetsClient(cfg);
+      await ensureSheetHeader(sheets, cfg.spreadsheetId);
+      const res = await sheets.spreadsheets.values.get({ spreadsheetId: cfg.spreadsheetId, range: `${SHEET_TAB}!A2:W` });
+      return res.data.values || [];
+    });
+    const latest = {};
+    rows.forEach(r => { const u = r[0]; if(!u) return; const k = (r[5]||'') + '|' + (r[21]||''); if(!latest[u] || k >= latest[u].k) latest[u] = { k, row:r }; });
+    const out = Object.keys(latest).map(u => { const r = latest[u].row; return { uhid:u, name:r[1]||'', consultant:r[4]||'', regimen:r[6]||'', cycle:r[7]||'', review:r[20]||'' }; }).filter(x => x.review);
+    return { ok:true, rows: out };
+  }catch(err){ return { ok:false, error: String(err.message || err) }; }
+});
+
 ipcMain.handle('pull-from-cloud', async (evt, uhid) => {
   try{
     const cloudResult = await withSheetLock(() => fetchPatientFromSheet(uhid));
