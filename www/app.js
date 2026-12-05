@@ -63,7 +63,7 @@ async function back() {
   }
   S.stack.pop();
   const prev = S.stack[S.stack.length - 1] || 'scrHome';
-  if (prev === 'scrHome') renderHome();
+  if (prev === 'scrHome') { if (_homeTab === 'reviews') renderReviews(); else renderHome(); }
   if (prev === 'scrPatient') await openPatient(S.patientUhid, true);
   show(prev);
 }
@@ -112,6 +112,43 @@ async function pullUhid() {
     toast(`Found ${r.name || 'patient'} — ${r.count} visit(s) pulled.`, 'ok');
     openPatient(u);
   } catch (e) { busy(false); toast('Could not reach the cloud.', 'err'); }
+}
+
+/* ---------- UPCOMING REVIEWS ---------- */
+let _homeTab = 'patients', _revFilter = '7';
+function setHomeTab(t) {
+  _homeTab = t;
+  $('#tabPatients').classList.toggle('on', t === 'patients'); $('#tabReviews').classList.toggle('on', t === 'reviews');
+  $('#viewPatients').style.display = t === 'patients' ? '' : 'none'; $('#viewReviews').style.display = t === 'reviews' ? '' : 'none';
+  if (t === 'reviews') renderReviews(); else renderHome();
+}
+function setRevFilter(f) { _revFilter = f; $$('#revChips button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); renderReviews(); }
+const dayDiff = iso => Math.round((new Date(iso + 'T00:00:00') - new Date(todayISO() + 'T00:00:00')) / 86400000);
+async function renderReviews() {
+  await loadIndex();
+  const rows = [];
+  for (const p of S.index) {
+    let pt; try { pt = await MobileAPI.getPatient(p.uhid); } catch (e) { continue; }
+    const recs = (pt && pt.records) || []; if (!recs.length) continue;
+    // the pending review is the one written in the most recent visit
+    const last = recs.slice().sort((x, y) => ((x.date || '') + (x.savedAt || '')).localeCompare((y.date || '') + (y.savedAt || ''))).pop();
+    if (!last.nextCycle) continue;
+    rows.push({ uhid: p.uhid, name: pt.name || p.name || '', review: last.nextCycle, cycle: last.cycle || '', regimen: last.regimen || '', consultant: last.consultant || '', d: dayDiff(last.nextCycle) });
+  }
+  const f = _revFilter;
+  let list = rows.filter(r => f === 'today' ? r.d === 0 : f === '7' ? r.d >= 0 && r.d <= 7 : f === '30' ? r.d >= 0 && r.d <= 30 : f === 'over' ? r.d < 0 : r.d >= 0);
+  list.sort((x, y) => f === 'over' ? y.d - x.d : x.d - y.d);
+  const box = $('#revList');
+  if (!list.length) { box.innerHTML = `<div class="empty">No patients with a review date in this range.<br><span class="note">Based on the &ldquo;Next review date&rdquo; of each patient's latest visit saved on this phone.</span></div>`; return; }
+  const when = d => d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d > 0 ? `in ${d} days` : `${-d} day${d === -1 ? '' : 's'} overdue`;
+  let lastKey = '', html = '';
+  list.forEach(r => {
+    const key = r.review; if (key !== lastKey) { html += `<div class="dayhead ${r.d < 0 ? 'late' : ''}"><b>${esc(fmtDate(r.review))}</b><span>${when(r.d)}</span></div>`; lastKey = key; }
+    html += `<button class="pitem" data-u="${esc(r.uhid)}"><span class="avatar">${esc((r.name || r.uhid || '?').trim().charAt(0).toUpperCase())}</span>
+      <span><div class="nm">${esc(r.name || '(no name)')}</div><div class="sub">UHID ${esc(r.uhid)}${r.cycle ? ' · last ' + esc(r.cycle) : ''}${r.regimen ? ' · ' + esc(r.regimen) : ''}</div></span><span class="chev">&rsaquo;</span></button>`;
+  });
+  box.innerHTML = `<div class="note" style="margin:0 2px 8px">${list.length} patient${list.length === 1 ? '' : 's'}</div>` + html;
+  $$('.pitem', box).forEach(b => b.onclick = () => openPatient(b.dataset.u));
 }
 
 /* ---------- PATIENT ---------- */
@@ -377,11 +414,9 @@ function sheetHTML(r, logo) {
   const sec = t => `<div style="font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#0b5f66;border-bottom:1px solid #9bbcbf;margin:9px 0 4px;padding-bottom:1px">${t}</div>`;
   const tbl = (heads, rows, cols) => `<table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr>${heads.map(h => `<th style="border:1px solid #bbb;background:#eef4f4;text-align:left;padding:2px 6px;font-size:10.5px">${h}</th>`).join('')}</tr>` +
     rows.map(x => `<tr>${cols.map(c => `<td style="border:1px solid #bbb;padding:2px 6px">${v(x[c])}</td>`).join('')}</tr>`).join('') + '</table>';
-  const gen = fmtDate(todayISO());
   return `<div style="font-family:'Times New Roman',Times,serif;color:#111;padding:22px 34px 26px;background:#fff;width:794px;line-height:1.25">
     ${logo ? `<img src="${logo}" style="display:block;margin:0 auto;max-width:100%;max-height:96px;width:auto">` : ''}
     <div style="text-align:center;font-weight:700;font-size:17px;letter-spacing:.7px;text-decoration:underline;text-transform:uppercase;color:#093f45;margin-top:4px">Discharge Summary</div>
-    <div style="text-align:right;font-size:10px;color:#555">Summary generated: ${gen}</div>
     ${sec('Patient details')}
     <table style="width:100%;border-collapse:collapse"><tr>${cell('Patient name', v(r.name))}${cell('Age / Sex', v(r.ageSex))}${cell('UHID / MRN', v(r.uhid))}</tr>
       <tr>${cell('Diagnosis', v(r.dx))}${cell('Consultant', v(r.consultant))}${cell('Date', v(fmtDate(r.date)))}</tr>

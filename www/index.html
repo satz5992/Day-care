@@ -76,6 +76,15 @@
   .pitem .chev{ margin-left:auto; color:#9ab; font-size:1.3rem; }
   .empty{ text-align:center; color:var(--muted); padding:28px 10px; font-size:.93rem; }
 
+  .seg{ display:flex; background:#e3ecec; border-radius:14px; padding:4px; margin-bottom:12px; }
+  .seg button{ flex:1; border:none; background:transparent; padding:11px 8px; border-radius:11px; font-weight:650; color:var(--teal-deep); font-size:.93rem; }
+  .seg button.on{ background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .chips2{ display:flex; gap:8px; overflow-x:auto; padding:0 0 10px; scrollbar-width:none; }
+  .chips2::-webkit-scrollbar{ display:none; }
+  .chips2 button{ flex:none; border:1.5px solid var(--line); background:#fff; color:var(--teal-deep); border-radius:999px; padding:8px 14px; font-size:.85rem; font-weight:600; }
+  .chips2 button.on{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .dayhead{ display:flex; justify-content:space-between; align-items:baseline; margin:10px 2px 2px; font-size:.86rem; color:var(--teal-deep); }
+  .dayhead span{ color:var(--muted); font-size:.8rem; } .dayhead.late b, .dayhead.late span{ color:var(--danger); }
   /* visit list */
   .visit{ border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; background:#fff; }
   .visit .top{ display:flex; justify-content:space-between; gap:8px; font-weight:650; }
@@ -142,9 +151,22 @@
     <button class="iconbtn" aria-label="Settings" onclick="openSettings()">&#9881;</button>
   </div>
   <div class="wrap">
-    <div class="searchbox"><input type="search" id="q" placeholder="Search by UHID or name" autocomplete="off" oninput="renderHome()"></div>
-    <button class="btn primary block" onclick="newVisit()" style="margin-bottom:14px;">&#43; New day-care visit</button>
-    <div id="homeList" class="plist"></div>
+    <div class="seg"><button id="tabPatients" class="on" onclick="setHomeTab('patients')">Patients</button><button id="tabReviews" onclick="setHomeTab('reviews')">Upcoming reviews</button></div>
+    <div id="viewPatients">
+      <div class="searchbox"><input type="search" id="q" placeholder="Search by UHID or name" autocomplete="off" oninput="renderHome()"></div>
+      <button class="btn primary block" onclick="newVisit()" style="margin-bottom:14px;">&#43; New day-care visit</button>
+      <div id="homeList" class="plist"></div>
+    </div>
+    <div id="viewReviews" style="display:none">
+      <div class="chips2" id="revChips">
+        <button data-f="today" onclick="setRevFilter('today')">Today</button>
+        <button data-f="7" class="on" onclick="setRevFilter('7')">Next 7 days</button>
+        <button data-f="30" onclick="setRevFilter('30')">Next 30 days</button>
+        <button data-f="all" onclick="setRevFilter('all')">All upcoming</button>
+        <button data-f="over" onclick="setRevFilter('over')">Overdue</button>
+      </div>
+      <div id="revList" class="plist"></div>
+    </div>
   </div>
 </section>
 
